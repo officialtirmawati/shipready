@@ -1,0 +1,184 @@
+modules:
+  # ------------------------------------------------------------- Rovo agent
+  rovo:agent:
+    - key: shipready-agent
+      name: ShipReady
+      description: >-
+        Answers "can we ship this version?" with a 0-100 readiness score,
+        evidence, and the exact blockers — from Jira and the Teamwork Graph.
+      icon: resource:icons;shipready.svg
+      prompt: resource:agent-prompt;agent.md
+      conversationStarters:
+        - Can we ship version 2.4 on Friday?
+        - What is blocking version 2.4?
+        - Who is overloaded on version 2.4?
+        - Summarise version 2.4 for the release review
+      actions:
+        - get-release-readiness
+        - list-blockers
+        - get-owner-load
+        - get-version-summary
+        - seed-demo-data
+
+  # --------------------------------------- MCP server (same tools, for IDEs)
+  rovo:mcp:
+    - key: shipready-mcp
+      name: ShipReady MCP
+      tools:
+        - get-release-readiness
+        - list-blockers
+        - get-owner-load
+        - get-version-summary
+
+  # --------------------------------------------- Actions (reusable tools)
+  action:
+    - key: get-release-readiness
+      name: Get release readiness score
+      function: getReleaseReadiness
+      actionVerb: GET
+      description: >-
+        Score a Jira version 0-100 for release readiness: completion, open
+        blockers, stale issues, owner overload (Teamwork Graph) and hygiene.
+        Returns the score, band, breakdown and the evidence behind it.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: Jira project key, e.g. PAY.
+        versionName:
+          title: Version name
+          type: string
+          required: true
+          description: Fix version name exactly as in Jira, e.g. 2.4.
+
+    - key: list-blockers
+      name: List open blockers for a version
+      function: listBlockers
+      actionVerb: GET
+      description: >-
+        List every open blocker on a Jira version: issues blocked by work that
+        is not done, with keys, summaries, owners and links. Use for "what is
+        blocking X" or "show me the blockers".
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: Jira project key, e.g. PAY.
+        versionName:
+          title: Version name
+          type: string
+          required: true
+          description: Fix version name exactly as in Jira, e.g. 2.4.
+
+    - key: get-owner-load
+      name: Check owner workload
+      function: getOwnerLoad
+      actionVerb: GET
+      description: >-
+        Show what one person is carrying: open assigned work items (Teamwork
+        Graph), their teams, and whether they are overloaded. Use for "who is
+        overloaded", "what is Ana working on". Leave person empty for the user
+        asking.
+      inputs:
+        person:
+          title: Person
+          type: string
+          required: false
+          description: A person's name or email. Leave empty for the asker.
+
+    - key: get-version-summary
+      name: Summarise a version
+      function: getVersionSummary
+      actionVerb: GET
+      description: >-
+        Counts for a Jira version by status and priority, plus the oldest open
+        issues. Use for "summarise version X" or a release-review overview.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: Jira project key, e.g. PAY.
+        versionName:
+          title: Version name
+          type: string
+          required: true
+          description: Fix version name exactly as in Jira, e.g. 2.4.
+
+    - key: seed-demo-data
+      name: Load demo release data
+      function: seedDemoData
+      actionVerb: CREATE
+      description: >-
+        Create a demo version (2.4) with 12 sample issues in a project so the
+        readiness score can be demonstrated. Use ONLY when the user explicitly
+        asks to load demo / sample / test data.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: Jira project key to seed, e.g. PAY.
+
+  # ------------------------------------------------------------- Jira UI
+  jira:issuePanel:
+    - key: shipready-issue-panel
+      resource: issue-panel
+      resolver:
+        function: resolver
+      render: native
+      title: ShipReady
+      icon: resource:icons;shipready.svg
+
+  jira:globalPage:
+    - key: shipready-dashboard
+      resource: dashboard
+      resolver:
+        function: resolver
+      render: native
+      title: ShipReady — Release Readiness
+      icon: resource:icons;shipready.svg
+
+  # ------------------------------------------------------------ Functions
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: getReleaseReadiness
+      handler: index.getReleaseReadiness
+    - key: listBlockers
+      handler: index.listBlockers
+    - key: getOwnerLoad
+      handler: index.getOwnerLoad
+    - key: getVersionSummary
+      handler: index.getVersionSummary
+    - key: seedDemoData
+      handler: index.seedDemoData
+
+resources:
+  - key: agent-prompt
+    path: prompts
+  - key: issue-panel
+    path: src/frontend/readinessPanel.jsx
+  - key: dashboard
+    path: src/frontend/dashboard.jsx
+  - key: icons
+    path: static
+
+permissions:
+  scopes:
+    - read:jira-work
+    - read:jira-user
+    - write:jira-work
+    - read:graph:issue:jira
+    - read:graph:issue-status:jira
+    - read:graph:issue-comment:jira
+    - read:graph:user:atlassian
+    - read:graph:team:atlassian
+    - read:graph:goal:atlassian
+
+app:
+  runtime:
+    name: nodejs22.x
+  id: ari:cloud:ecosystem::app/a65d670b-ad2c-4fb2-b7e6-531e5a28dcbf
