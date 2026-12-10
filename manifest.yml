@@ -182,3 +182,10 @@ app:
   runtime:
     name: nodejs22.x
   id: ari:cloud:ecosystem::app/a65d670b-ad2c-4fb2-b7e6-531e5a28dcbf
+  rovo:
+    tag: ship-rdy
+    description: Score Jira release readiness 0-100 with evidence, blockers and owner load.
+    keywords:
+      - release-readiness
+      - blockers
+      - owner-load
